@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Tracker</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --text: #1d2330; --muted: #667085; --line: #e4e7ec;
+    --accent: #3555d6; --accent-soft: #eef2ff;
+    --green: #127a45; --green-soft: #e3f6ec; --blue: #2754c5; --blue-soft: #e8efff;
+    --amber: #a15c00; --amber-soft: #fff3dc; --gray: #5b6474; --gray-soft: #eef0f3;
+    --red: #b42318; --red-soft: #fdecea;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line); background: var(--panel); border-radius: 8px;
+           padding: 7px 12px; }
+  button:hover { border-color: #c5cad3; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.primary:hover { background: #2a47b8; }
+  button:disabled { opacity: .55; cursor: default; }
+  input, select, textarea { border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: #fff; }
+  input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; background: var(--panel);
+           border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 17px; margin: 0; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 12px; padding: 3px 8px; border-radius: 99px; background: var(--gray-soft); color: var(--gray); }
+  .chip.ok { background: var(--green-soft); color: var(--green); }
+  .chip.bad { background: var(--red-soft); color: var(--red); }
+  .spacer { flex: 1; }
+
+  main { padding: 18px 24px 40px; max-width: 1400px; margin: 0 auto; }
+  .stages { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-bottom: 16px; }
+  .stage { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px;
+           text-align: left; }
+  .stage .n { font-size: 22px; font-weight: 600; display: block; }
+  .stage .l { color: var(--muted); font-size: 12px; }
+  .stage.active { border-color: var(--accent); background: var(--accent-soft); }
+
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .filters input[type=search] { width: 260px; }
+  .filters label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .count { color: var(--muted); margin-left: auto; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line);
+          border-radius: var(--radius); overflow: hidden; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; background: #fafbfc; cursor: pointer; user-select: none;
+       white-space: nowrap; }
+  th.nosort { cursor: default; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #f9fafb; }
+  tbody tr.selected { background: var(--accent-soft); }
+  td.role .r { font-weight: 600; }
+  td.role .c { color: var(--muted); font-size: 13px; }
+  td.loc { color: var(--muted); font-size: 13px; max-width: 220px; }
+  td select { padding: 4px 6px; font-size: 13px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px; }
+
+  .score { display: inline-block; min-width: 34px; text-align: center; font-weight: 600; border-radius: 6px; padding: 2px 6px; }
+  .pill { font-size: 12px; padding: 2px 8px; border-radius: 99px; white-space: nowrap; font-weight: 500; }
+  .APPLY { background: var(--green-soft); color: var(--green); }
+  .APPLY_LATER { background: var(--blue-soft); color: var(--blue); }
+  .WATCH { background: var(--amber-soft); color: var(--amber); }
+  .SKIP { background: var(--gray-soft); color: var(--gray); }
+  .mail-ok { color: var(--green); } .mail-guess { color: var(--amber); } .mail-none { color: #b0b6c0; }
+
+  /* drawer */
+  .drawer { position: fixed; top: 0; right: 0; height: 100vh; width: min(620px, 100vw); background: var(--panel);
+            border-left: 1px solid var(--line); box-shadow: -12px 0 30px rgba(16,24,40,.08); transform: translateX(100%);
+            transition: transform .18s ease; z-index: 10; display: flex; flex-direction: column; }
+  .drawer.open { transform: none; }
+  .drawer-head { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: flex-start; }
+  .drawer-head h2 { margin: 0 0 2px; font-size: 17px; }
+  .drawer-head .sub { color: var(--muted); }
+  .drawer-body { padding: 16px 20px 30px; overflow-y: auto; flex: 1; }
+  .section { margin-bottom: 20px; }
+  .section h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .kv { display: grid; grid-template-columns: 120px 1fr; gap: 4px 10px; font-size: 13px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
+  .reason { background: #fafbfc; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 13px; }
+  .desc { white-space: pre-wrap; font-size: 13px; max-height: 220px; overflow-y: auto; background: #fafbfc;
+          border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  textarea { width: 100%; resize: vertical; }
+  .email-box input, .email-box textarea { width: 100%; margin-bottom: 8px; }
+  .email-box textarea { min-height: 300px; font-family: inherit; }
+  .hint { color: var(--muted); font-size: 12px; }
+  .warn { background: var(--amber-soft); color: var(--amber); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+  .error { background: var(--red-soft); color: var(--red); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+  .success { background: var(--green-soft); color: var(--green); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+  a { color: var(--accent); }
+
+  /* modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(16,24,40,.35); display: none; align-items: center;
+              justify-content: center; z-index: 20; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--panel); border-radius: 12px; width: min(720px, 94vw); max-height: 88vh; display: flex;
+           flex-direction: column; box-shadow: 0 20px 50px rgba(16,24,40,.25); }
+  .modal h2 { margin: 0; font-size: 16px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .modal .content { padding: 16px 20px; overflow-y: auto; }
+  .modal .actions { padding: 12px 20px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; }
+  .log { background: #0f1420; color: #cdd5e3; font: 12px/1.5 ui-monospace, Menlo, monospace; border-radius: 8px;
+         padding: 10px; height: 300px; overflow-y: auto; white-space: pre-wrap; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1d2330; color: #fff;
+           padding: 9px 16px; border-radius: 8px; z-index: 30; display: none; }
+  @media (max-width: 900px) { .stages { grid-template-columns: repeat(4, 1fr); } td.loc, th.loc { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Job Tracker</h1>
+  <div class="chips" id="chips"></div>
+  <div class="spacer"></div>
+  <button id="rescoreBtn" title="Score all saved jobs again with your current profile and preferences">Re-score</button>
+  <button id="runBtn" class="primary">Collect new jobs</button>
+</header>
+
+<main>
+  <div class="stages" id="stages"></div>
+
+  <div class="filters">
+    <input type="search" id="q" placeholder="Search company, role, location…" aria-label="Search">
+    <select id="fDecision" aria-label="Decision">
+      <option value="">All decisions</option>
+      <option value="APPLY">Apply</option>
+      <option value="APPLY_LATER">Apply later</option>
+      <option value="WATCH">Watch</option>
+      <option value="SKIP">Skip</option>
+    </select>
+    <select id="fSource" aria-label="Source"><option value="">All sources</option></select>
+    <label><input type="checkbox" id="fEmail"> Has email</label>
+    <label><input type="checkbox" id="fHideSkip" checked> Hide skipped</label>
+    <span class="count" id="count"></span>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th data-sort="score">Score</th>
+        <th data-sort="role">Role</th>
+        <th data-sort="location" class="loc">Location</th>
+        <th data-sort="decision">Decision</th>
+        <th class="nosort">Stage</th>
+        <th data-sort="scraped_at">Found</th>
+        <th class="nosort" title="Contact email">Email</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+
+<aside class="drawer" id="drawer" aria-label="Job details">
+  <div class="drawer-head">
+    <div style="flex:1">
+      <h2 id="dRole"></h2>
+      <div class="sub" id="dCompany"></div>
+    </div>
+    <button id="closeDrawer" aria-label="Close">✕</button>
+  </div>
+  <div class="drawer-body" id="dBody"></div>
+</aside>
+
+<div class="modal-bg" id="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle"></h2>
+    <div class="content" id="modalContent"></div>
+    <div class="actions" id="modalActions"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, ...children) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') n.className = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) if (c != null) n.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return n;
+};
+
+const state = { jobs: [], stages: [], settings: {}, stageFilter: '', sort: 'score', dir: -1, selected: null };
+const DECISION_LABEL = { APPLY: 'Apply', APPLY_LATER: 'Apply later', WATCH: 'Watch', SKIP: 'Skip' };
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+  return data;
+}
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.style.display = 'none'), 2600);
+}
+
+function fmtDate(s) {
+  if (!s) return '';
+  const d = new Date(s.endsWith('Z') || s.includes('+') ? s : s + 'Z');
+  if (isNaN(d)) return '';
+  const days = Math.floor((Date.now() - d) / 864e5);
+  return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 30 ? `${days}d ago` : d.toLocaleDateString();
+}
+
+function scoreClass(score) {
+  const t = state.settings.thresholds || { apply: 75, apply_later: 50, watch: 30 };
+  return score >= t.apply ? 'APPLY' : score >= t.apply_later ? 'APPLY_LATER' : score >= t.watch ? 'WATCH' : 'SKIP';
+}
+
+// ------------------------------------------------------------------ load + render
+async function load() {
+  const [jobs, settings] = await Promise.all([api('/api/jobs'), api('/api/settings')]);
+  state.jobs = jobs.jobs; state.stages = jobs.stages; state.settings = settings;
+  renderChips(); renderSources(); render();
+}
+
+function renderChips() {
+  const s = state.settings, c = $('#chips'); c.replaceChildren();
+  c.append(
+    el('span', { class: 'chip ' + (s.llm_ready ? 'ok' : 'bad'), title: s.llm }, s.llm_ready ? 'AI ready' : 'AI not set up'),
+    el('span', { class: 'chip ' + (s.gmail_ready ? 'ok' : 'bad') }, s.gmail_ready ? 'Gmail ready' : 'Gmail not set up'),
+    el('span', { class: 'chip ' + (s.resume ? 'ok' : 'bad'), title: s.resume || '' }, s.resume ? 'Resume attached' : 'No resume'),
+    el('span', { class: 'chip ' + (s.profile_ready ? 'ok' : 'bad') }, s.profile_ready ? 'Profile loaded' : 'No profile.md'),
+  );
+}
+
+function renderSources() {
+  const sel = $('#fSource'), cur = sel.value;
+  const sources = [...new Set(state.jobs.map((j) => j.source))].sort();
+  sel.replaceChildren(el('option', { value: '' }, 'All sources'), ...sources.map((s) => el('option', { value: s }, s)));
+  sel.value = cur;
+}
+
+function filtered() {
+  const q = $('#q').value.trim().toLowerCase();
+  const dec = $('#fDecision').value, src = $('#fSource').value;
+  const hasEmail = $('#fEmail').checked, hideSkip = $('#fHideSkip').checked;
+  return state.jobs.filter((j) =>
+    (!state.stageFilter || j.stage === state.stageFilter) &&
+    (!dec || j.decision === dec) && (!src || j.source === src) &&
+    (!hasEmail || j.email) &&
+    (!hideSkip || dec === 'SKIP' || state.stageFilter || (j.decision !== 'SKIP' && j.stage !== 'Not interested')) &&
+    (!q || `${j.company} ${j.role} ${j.location}`.toLowerCase().includes(q))
+  ).sort((a, b) => {
+    const k = state.sort; let x = a[k] ?? '', y = b[k] ?? '';
+    if (k === 'role') { x = a.role + a.company; y = b.role + b.company; }
+    return (x > y ? 1 : x < y ? -1 : 0) * state.dir;
+  });
+}
+
+function render() {
+  // stage counters
+  const counts = Object.fromEntries(state.stages.map((s) => [s, 0]));
+  state.jobs.forEach((j) => (counts[j.stage] = (counts[j.stage] || 0) + 1));
+  $('#stages').replaceChildren(...state.stages.map((s) =>
+    el('button', { class: 'stage' + (state.stageFilter === s ? ' active' : ''), 'aria-pressed': state.stageFilter === s,
+      onclick: () => { state.stageFilter = state.stageFilter === s ? '' : s; render(); } },
+      el('span', { class: 'n' }, counts[s] || 0), el('span', { class: 'l' }, s))));
+
+  const list = filtered();
+  $('#count').textContent = `${list.length} of ${state.jobs.length} jobs`;
+  document.querySelectorAll('th[data-sort]').forEach((th) => {
+    th.textContent = th.textContent.replace(/ [▲▼]$/, '') + (th.dataset.sort === state.sort ? (state.dir < 0 ? ' ▼' : ' ▲') : '');
+  });
+
+  if (!list.length) {
+    $('#rows').replaceChildren(el('tr', {}, el('td', { colspan: 7, class: 'empty' },
+      state.jobs.length ? 'No jobs match these filters.' : 'No jobs yet. Click "Collect new jobs" to fetch some.')));
+    return;
+  }
+  $('#rows').replaceChildren(...list.map((j) => {
+    const stageSel = el('select', { 'aria-label': 'Stage', onclick: (e) => e.stopPropagation(),
+      onchange: (e) => setStage(j.job_id, e.target.value) },
+      state.stages.map((s) => el('option', { value: s, selected: s === j.stage }, s)));
+    const mail = !j.email ? el('span', { class: 'mail-none', title: 'No email found' }, '—')
+      : j.email_status === 'SENT' ? el('span', { class: 'mail-ok', title: 'Application sent to ' + j.email }, '✓ sent')
+      : el('span', { class: (j.email_confidence >= 0.8 ? 'mail-ok' : 'mail-guess'),
+          title: j.email + (j.email_confidence >= 0.8 ? '' : ' (guessed - verify before sending)') }, '✉');
+    return el('tr', { class: state.selected === j.job_id ? 'selected' : '', onclick: () => openJob(j.job_id) },
+      el('td', {}, el('span', { class: 'score ' + scoreClass(j.score) }, j.score)),
+      el('td', { class: 'role' }, el('div', { class: 'r' }, j.role), el('div', { class: 'c' }, j.company)),
+      el('td', { class: 'loc' }, j.location || ''),
+      el('td', {}, el('span', { class: 'pill ' + j.decision }, DECISION_LABEL[j.decision] || j.decision)),
+      el('td', {}, stageSel),
+      el('td', { title: j.scraped_at }, fmtDate(j.scraped_at)),
+      el('td', {}, mail));
+  }));
+}
+
+async function setStage(jobId, stage) {
+  try {
+    const updated = await api(`/api/jobs/${jobId}/tracking`, { method: 'PATCH', body: { stage } });
+    mergeJob(updated); render();
+    if (state.selected === jobId) renderDrawer(updated);
+    toast(`Moved to ${stage}`);
+  } catch (e) { toast(e.message); }
+}
+
+function mergeJob(updated) {
+  const i = state.jobs.findIndex((j) => j.job_id === updated.job_id);
+  if (i >= 0) state.jobs[i] = { ...state.jobs[i], ...updated };
+}
+
+// ------------------------------------------------------------------ drawer
+async function openJob(jobId) {
+  state.selected = jobId; render();
+  $('#drawer').classList.add('open');
+  $('#dRole').textContent = 'Loading…'; $('#dCompany').textContent = ''; $('#dBody').replaceChildren();
+  try { renderDrawer(await api(`/api/jobs/${jobId}`)); } catch (e) { $('#dBody').replaceChildren(el('div', { class: 'error' }, e.message)); }
+}
+
+function closeDrawer() { $('#drawer').classList.remove('open'); state.selected = null; render(); }
+
+function renderDrawer(j) {
+  $('#dRole').textContent = j.role;
+  $('#dCompany').replaceChildren(j.company + (j.location ? ' · ' + j.location : ''));
+
+  let llm = null; try { llm = j.llm_analysis ? JSON.parse(j.llm_analysis) : null; } catch {}
+  const salary = j.salary_min ? `$${Math.round(j.salary_min / 1000)}K${j.salary_max ? ' – $' + Math.round(j.salary_max / 1000) + 'K' : ''}` : '';
+
+  const notes = el('textarea', { rows: 4, placeholder: 'Recruiter name, interview dates, follow-ups…' });
+  notes.value = j.notes || '';
+  const saveNotes = async () => {
+    if (notes.value === (j.notes || '')) return;
+    try { const u = await api(`/api/jobs/${j.job_id}/tracking`, { method: 'PATCH', body: { notes: notes.value } });
+      j.notes = u.notes; mergeJob(u); toast('Notes saved'); } catch (e) { toast(e.message); }
+  };
+  notes.addEventListener('blur', saveNotes);
+
+  const stageSel = el('select', { onchange: (e) => setStage(j.job_id, e.target.value) },
+    state.stages.map((s) => el('option', { value: s, selected: s === j.stage }, s)));
+
+  const emailInput = el('input', { type: 'email', value: j.email || '', placeholder: 'careers@company.com', style: 'flex:1' });
+  const saveEmail = el('button', { onclick: async () => {
+    try { const u = await api(`/api/jobs/${j.job_id}/contact`, { method: 'PATCH', body: { email: emailInput.value } });
+      mergeJob(u); render(); toast('Email address saved'); } catch (e) { toast(e.message); } } }, 'Save');
+
+  const emailArea = el('div', { id: 'emailArea' });
+
+  $('#dBody').replaceChildren(
+    el('div', { class: 'section row' },
+      el('span', { class: 'score ' + scoreClass(j.score) }, j.score),
+      el('span', { class: 'pill ' + j.decision }, DECISION_LABEL[j.decision] || j.decision),
+      el('span', { class: 'spacer' }),
+      el('a', { href: j.job_url, target: '_blank', rel: 'noopener noreferrer' }, 'Open job posting ↗')),
+
+    el('div', { class: 'section' }, el('h3', {}, 'Your tracking'),
+      el('div', { class: 'row', style: 'margin-bottom:8px' }, el('span', { class: 'hint' }, 'Stage'), stageSel,
+        j.applied_on ? el('span', { class: 'hint' }, 'Applied ' + fmtDate(j.applied_on)) : null),
+      notes),
+
+    el('div', { class: 'section' }, el('h3', {}, 'Why this score'),
+      el('div', { class: 'reason' }, j.reason || 'No reason recorded'),
+      llm && llm.concerns && llm.concerns.length ? el('div', { class: 'hint', style: 'margin-top:6px' },
+        'AI concerns: ' + llm.concerns.join('; ')) : null),
+
+    el('div', { class: 'section' }, el('h3', {}, 'Details'),
+      el('dl', { class: 'kv' },
+        ...[['Source', j.source], ['Company stage', j.company_stage], ['Salary', salary],
+            ['Posted', j.posted_date ? new Date(j.posted_date).toLocaleDateString() : ''], ['Found', fmtDate(j.scraped_at)]]
+          .filter(([, v]) => v).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]))),
+
+    j.description ? el('div', { class: 'section' }, el('h3', {}, 'Description'), el('div', { class: 'desc' }, j.description)) : null,
+
+    el('div', { class: 'section' }, el('h3', {}, 'Contact'),
+      el('div', { class: 'row' }, emailInput, saveEmail),
+      j.email && j.email_confidence < 0.8 ? el('div', { class: 'hint', style: 'margin-top:6px' },
+        'This address was guessed from the company domain. Check the careers page and correct it before sending.') : null),
+
+    el('div', { class: 'section' }, el('h3', {}, 'Application email'), emailArea),
+  );
+  renderEmailStart(j, emailArea);
+}
+
+function renderEmailStart(j, area) {
+  if (j.email_status === 'SENT') {
+    area.replaceChildren(el('div', { class: 'success' }, `Application email sent to ${j.email}` +
+      (j.applied_on ? ` (${fmtDate(j.applied_on)})` : '') + '.'));
+    return;
+  }
+  const btn = el('button', { class: 'primary', onclick: async () => {
+    btn.disabled = true; btn.textContent = 'Writing email…';
+    try { renderEmailEditor(j, area, await api(`/api/jobs/${j.job_id}/email/draft`, { method: 'POST' })); }
+    catch (e) { btn.disabled = false; btn.textContent = 'Write email'; area.append(el('div', { class: 'error' }, e.message)); }
+  } }, 'Write email');
+  area.replaceChildren(el('div', { class: 'row' }, btn,
+    el('span', { class: 'hint' }, 'The AI drafts it from your resume. You can edit it before sending.')));
+}
+
+function renderEmailEditor(j, area, d) {
+  const to = el('input', { type: 'email', value: d.to || '', placeholder: 'Recipient email', 'aria-label': 'To' });
+  const subject = el('input', { type: 'text', value: d.subject, 'aria-label': 'Subject' });
+  const body = el('textarea', { 'aria-label': 'Email body' }); body.value = d.body;
+  const status = el('div');
+  const send = el('button', { class: 'primary', onclick: () => confirmSend(j, { to: to.value, subject: subject.value, body: body.value }, status, area) }, 'Send…');
+  const redo = el('button', { onclick: async () => {
+    redo.disabled = true; redo.textContent = 'Rewriting…';
+    try { const n = await api(`/api/jobs/${j.job_id}/email/draft`, { method: 'POST' }); body.value = n.body; subject.value = n.subject; }
+    catch (e) { toast(e.message); }
+    redo.disabled = false; redo.textContent = 'Rewrite';
+  } }, 'Rewrite');
+  const copy = el('button', { onclick: async () => {
+    await navigator.clipboard.writeText(`Subject: ${subject.value}\n\n${body.value}`); toast('Copied to clipboard');
+  } }, 'Copy');
+
+  area.replaceChildren(el('div', { class: 'email-box' },
+    el('div', { class: 'hint', style: 'margin-bottom:6px' },
+      `Written by ${d.written_by}. ` + (d.resume ? `📎 ${d.resume} will be attached.` : 'No resume will be attached.')),
+    to, subject, body,
+    el('div', { class: 'row' }, send, redo, copy), status));
+}
+
+function confirmSend(j, email, status, area) {
+  if (!email.to.trim()) { status.replaceChildren(el('div', { class: 'error' }, 'Add a recipient email first.')); return; }
+  openModal(`Send application to ${j.company}?`,
+    [el('p', {}, 'This sends a real email from your Gmail account:'),
+     el('dl', { class: 'kv' }, el('dt', {}, 'To'), el('dd', {}, email.to), el('dt', {}, 'Subject'), el('dd', {}, email.subject),
+       el('dt', {}, 'Attachment'), el('dd', {}, state.settings.resume || 'none')),
+     j.email_confidence < 0.8 && email.to.trim() === (j.email || '') ?
+       el('p', { class: 'warn' }, 'This address was guessed. If it doesn\'t exist the email will bounce.') : null],
+    [el('button', { onclick: closeModal }, 'Cancel'),
+     el('button', { class: 'primary', onclick: async (e) => {
+        e.target.disabled = true; e.target.textContent = 'Sending…';
+        try {
+          const u = await api(`/api/jobs/${j.job_id}/email/send`, { method: 'POST', body: email });
+          closeModal(); mergeJob(u); render(); renderDrawer(u); toast(`Sent to ${email.to}`);
+        } catch (err) { closeModal(); status.replaceChildren(el('div', { class: 'error' }, err.message)); }
+     } }, 'Send email')]);
+}
+
+// ------------------------------------------------------------------ modal + pipeline
+function openModal(title, content, actions) {
+  $('#modalTitle').textContent = title;
+  $('#modalContent').replaceChildren(...[content].flat().filter(Boolean));
+  $('#modalActions').replaceChildren(...actions);
+  $('#modal').classList.add('open');
+}
+function closeModal() { $('#modal').classList.remove('open'); clearInterval(pollTimer); }
+
+let pollTimer = null;
+async function startRun() {
+  try { await api('/api/pipeline/run', { method: 'POST', body: {} }); }
+  catch (e) { if (!/already in progress/.test(e.message)) { toast(e.message); return; } }
+  showRunModal();
+}
+
+function showRunModal() {
+  const log = el('div', { class: 'log' }, 'Starting…');
+  const info = el('div', { class: 'hint', style: 'margin-bottom:8px' },
+    'Collecting from ' + (state.settings.collectors || []).join(', ') + '. This takes a few minutes. No emails are sent; you send them yourself from each job.');
+  const closeBtn = el('button', { onclick: closeModal }, 'Hide');
+  openModal('Collecting new jobs', [info, log], [closeBtn]);
+  $('#runBtn').disabled = true; $('#runBtn').textContent = 'Collecting…';
+  const poll = async () => {
+    let s; try { s = await api('/api/pipeline/status'); } catch { return; }
+    const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 10;
+    log.textContent = s.log.join('\n') || 'Starting…';
+    if (atBottom) log.scrollTop = log.scrollHeight;
+    if (!s.running) {
+      clearInterval(pollTimer);
+      $('#runBtn').disabled = false; $('#runBtn').textContent = 'Collect new jobs';
+      if (s.error) info.replaceChildren(el('div', { class: 'error' }, 'Run failed: ' + s.error));
+      else if (s.summary) {
+        const d = s.summary.decisions || {};
+        info.replaceChildren(el('div', { class: 'success' },
+          `Done in ${s.summary.duration}s: ${s.summary.collected} collected, ${s.summary.new} new. ` +
+          Object.entries(d).map(([k, v]) => `${DECISION_LABEL[k] || k}: ${v}`).join(', ')));
+      }
+      await load();
+    }
+  };
+  clearInterval(pollTimer); pollTimer = setInterval(poll, 1500); poll();
+}
+
+// ------------------------------------------------------------------ wiring
+$('#runBtn').addEventListener('click', startRun);
+$('#rescoreBtn').addEventListener('click', async () => {
+  const b = $('#rescoreBtn'); b.disabled = true; b.textContent = 'Re-scoring…';
+  try { const r = await api('/api/jobs/rescore', { method: 'POST' }); await load(); toast(`Re-scored ${r.rescored} jobs, ${r.changed} changed`); }
+  catch (e) { toast(e.message); }
+  b.disabled = false; b.textContent = 'Re-score';
+});
+$('#closeDrawer').addEventListener('click', closeDrawer);
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if ($('#modal').classList.contains('open')) closeModal(); else closeDrawer();
+});
+['#q', '#fDecision', '#fSource', '#fEmail', '#fHideSkip'].forEach((s) => $(s).addEventListener('input', render));
+document.querySelectorAll('th[data-sort]').forEach((th) => th.addEventListener('click', () => {
+  const k = th.dataset.sort;
+  if (state.sort === k) state.dir *= -1; else { state.sort = k; state.dir = k === 'score' || k === 'scraped_at' ? -1 : 1; }
+  render();
+}));
+
+load().then(async () => {
+  const s = await api('/api/pipeline/status');
+  if (s.running) showRunModal();
+}).catch((e) => $('#rows').replaceChildren(el('tr', {}, el('td', { colspan: 7, class: 'error' }, 'Could not load jobs: ' + e.message))));
+</script>
+</body>
+</html>
