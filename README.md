@@ -137,8 +137,3 @@ python -m pytest tests -q
 - The web dashboard for tracking applications, notes, contacts and sending emails.
 - `rescore` command and Telegram delivery of the top 3 matches after rescore and each daily run.
 - Tests for the Telegram notifier.
-
-## Credits
-
-Started from the open-source [job_agentic](https://github.com/algsoch/job_agentic) pipeline,
-then reworked and extended as described above.
