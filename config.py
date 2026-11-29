@@ -118,6 +118,9 @@ LOG_BACKUP_COUNT = int(os.getenv("LOG_BACKUP_COUNT", "5"))
 
 
 # ===== NOTIFICATIONS =====
+# Telegram: top matches after rescore / each pipeline run (see outreach/telegram.py)
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 SEND_COMPLETION_EMAIL = os.getenv("SEND_COMPLETION_EMAIL", "true").lower() == "true"
 NOTIFY_ON_ERRORS = os.getenv("NOTIFY_ON_ERRORS", "true").lower() == "true"
 # ===== DEBUGGING =====

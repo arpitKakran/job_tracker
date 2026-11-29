@@ -1,10 +1,10 @@
 [project]
 name = "job-intelligence-os"
 version = "1.0.0"
-description = "Autonomous job application automation system"
+description = "Personal job-search agent: collects, scores and tracks jobs, sends top matches to Telegram"
 requires-python = ">=3.11"
 authors = [
-    {name = "Your Name", email = "your-email@gmail.com"}
+    {name = "Arpit Kakran"}
 ]
 dependencies = [
     "typer>=0.12.0",

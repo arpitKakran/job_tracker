@@ -25,7 +25,7 @@ ollama serve
 ### 2. Install Python Dependencies
 
 ```bash
-cd /Users/viclkykumar/Library/CloudStorage/GoogleDrive-vickyiitbombay2@gmail.com/My\ Drive/job_agentic
+cd /path/to/job_tracker
 
 # Create virtual environment
 python3 -m venv venv
@@ -264,7 +264,7 @@ ls -lh data/backups/
 crontab -e
 
 # Add this line (runs daily at 9 AM)
-0 9 * * * cd /Users/viclkykumar/Library/CloudStorage/GoogleDrive-vickyiitbombay2@gmail.com/My\ Drive/job_agentic && /Users/viclkykumar/Library/CloudStorage/GoogleDrive-vickyiitbombay2@gmail.com/My\ Drive/job_agentic/venv/bin/python /Users/viclkykumar/Library/CloudStorage/GoogleDrive-vickyiitbombay2@gmail.com/My\ Drive/job_agentic/cli.py run --sources all >> /var/log/jobctl.log 2>&1
+0 9 * * * cd /path/to/job_tracker && /path/to/job_tracker/venv/bin/python /path/to/job_tracker/cli.py run --sources all >> /var/log/jobctl.log 2>&1
 ```
 
 **Verify cron:**

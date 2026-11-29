@@ -3,11 +3,9 @@
 Start it with:  python3 cli.py web
 It binds to 127.0.0.1 only, so it is reachable from this machine and nowhere else.
 """
-import csv
 import io
-import json
-import logging
 import sqlite3
+import logging
 import threading
 import time
 from contextlib import redirect_stdout, redirect_stderr
@@ -28,39 +26,13 @@ import config
 logger = get_logger(__name__)
 STATIC_DIR = Path(__file__).parent / "static"
 
-# Stages you move a job through by hand (separate from the pipeline's own status)
-STAGES = ["New", "Shortlisted", "Applied", "Interviewing", "Offer", "Rejected", "Not interested"]
-
 app = FastAPI(title="Job Intelligence OS")
 
 
 # --------------------------------------------------------------------------- storage
 
-def _db() -> sqlite3.Connection:
-    conn = sqlite3.connect(config.SQLITE_FILE)
-    conn.row_factory = sqlite3.Row
-    return conn
-
-
-def _init_tracking() -> None:
-    """Create the tracking table (your stage + notes per job) if missing."""
-    with _db() as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS tracking (
-                job_id TEXT PRIMARY KEY,
-                stage TEXT NOT NULL DEFAULT 'New',
-                notes TEXT NOT NULL DEFAULT '',
-                updated_at TEXT
-            )
-        """)
-
-
-def _jobs_table_exists() -> bool:
-    with _db() as conn:
-        row = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='jobs'"
-        ).fetchone()
-    return row is not None
+from storage import job_repo
+from storage.job_repo import STAGES, db as _db, jobs_table_exists as _jobs_table_exists
 
 
 def _default_stage(row: sqlite3.Row) -> str:
@@ -77,59 +49,13 @@ def _row_to_dict(row: sqlite3.Row) -> dict:
 
 
 def _load_job(job_id: str) -> Job:
-    with _db() as conn:
-        row = conn.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
-    if not row:
+    try:
+        return job_repo.load_job(job_id)
+    except job_repo.JobNotFound:
         raise HTTPException(404, "Job not found")
-    numeric_defaults = {"email_confidence": 0.0, "score": 0, "attempt_count": 0}
-    nullable = {"salary_min", "salary_max", "posted_date", "applied_on", "followup_on"}
-    data = {}
-    for k, v in dict(row).items():
-        if v in (None, "") and k in numeric_defaults:
-            v = numeric_defaults[k]
-        elif v in (None, "") and k in nullable:
-            v = None
-        elif v is None:
-            v = ""
-        data[k] = v
-    now = datetime.utcnow().isoformat()
-    data["scraped_at"] = data.get("scraped_at") or now
-    data["updated_at"] = data.get("updated_at") or now
-    job = Job.from_dict(data)
-    job.job_id = row["job_id"]  # keep the stored id even if fields were edited
-    return job
 
 
-def _update_job(job_id: str, **fields) -> None:
-    """Update job fields in SQLite and in the CSV (the CSV is the source of truth)."""
-    if not fields:
-        return
-    fields["updated_at"] = datetime.utcnow().isoformat()
-    with _db() as conn:
-        sets = ", ".join(f"{k} = ?" for k in fields)
-        conn.execute(f"UPDATE jobs SET {sets} WHERE job_id = ?", [*fields.values(), job_id])
-
-    csv_file = Path(config.CSV_FILE)
-    if not csv_file.exists():
-        return
-    with open(csv_file, newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        fieldnames = reader.fieldnames
-        rows = list(reader)
-    changed = False
-    for r in rows:
-        if r["job_id"] == job_id:
-            for k, v in fields.items():
-                if k in r:
-                    r[k] = "" if v is None else v
-            changed = True
-    if changed:
-        tmp = csv_file.with_suffix(".csv.tmp")
-        with open(tmp, "w", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
-        tmp.replace(csv_file)
+_update_job = job_repo.update_job
 
 
 def _set_tracking(job_id: str, stage: Optional[str] = None, notes: Optional[str] = None) -> None:
@@ -294,24 +220,8 @@ def send_email(job_id: str, body: SendRequest):
 @app.post("/api/jobs/rescore")
 def rescore_jobs():
     """Re-score every stored job with the current profile and preferences."""
-    from intelligence.decider import JobDecider
-
-    with _db() as conn:
-        ids = [r["job_id"] for r in conn.execute("SELECT job_id FROM jobs")]
-    decider = JobDecider(use_llm=True)
-    changed = 0
-    for job_id in ids:
-        job = _load_job(job_id)
-        old = (job.score, job.decision.value)
-        job.llm_analysis = {}
-        decider.decide(job)
-        if (job.score, job.decision.value) != old:
-            changed += 1
-        _update_job(
-            job_id, score=job.score, decision=job.decision.value, reason=job.reason,
-            llm_analysis=json.dumps(job.llm_analysis) if job.llm_analysis else "",
-        )
-    return {"rescored": len(ids), "changed": changed}
+    jobs, changed = job_repo.rescore_all()
+    return {"rescored": len(jobs), "changed": changed}
 
 
 # --------------------------------------------------------------------------- pipeline API
@@ -430,4 +340,4 @@ def index():
 
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-_init_tracking()
+job_repo.init_tracking()

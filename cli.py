@@ -599,6 +599,47 @@ def upload_resume(
 
 
 @app.command()
+def rescore(
+    top: int = typer.Option(3, "--top", "-n", help="How many best matches to show"),
+    telegram: bool = typer.Option(False, "--telegram", help="Send the best matches to Telegram"),
+    no_llm: bool = typer.Option(False, "--no-llm", help="Score with rules only (faster, no API calls)"),
+):
+    """Re-score all saved jobs with your current profile and preferences."""
+    from storage import job_repo
+    from outreach.telegram import TelegramNotifier
+
+    setup_logging()
+    with console.status("Re-scoring saved jobs..."):
+        jobs, changed = job_repo.rescore_all(use_llm=not no_llm)
+    console.print(f"[green]Re-scored {len(jobs)} jobs[/green] ({changed} changed)\n")
+
+    # Leave out jobs you've already applied to or dismissed in the dashboard
+    best = job_repo.top_matches(jobs, n=top, exclude_ids=job_repo.handled_job_ids())
+    if not best:
+        console.print("[yellow]No matches above 0 that you haven't already handled.[/yellow]")
+    else:
+        table = Table(title=f"Top {len(best)} matches", box=box.ROUNDED)
+        table.add_column("Score", justify="right", style="bold")
+        table.add_column("Role")
+        table.add_column("Company")
+        table.add_column("Location", style="dim")
+        for job in best:
+            table.add_row(str(job.score), job.role, job.company, job.location)
+        console.print(table)
+
+    if telegram:
+        notifier = TelegramNotifier()
+        if not notifier.is_configured():
+            console.print("[red]Telegram not set up:[/red] add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to .env")
+            raise typer.Exit(1)
+        if notifier.send(notifier.format_matches(best, title=f"Your top {len(best) or top} jobs today")):
+            console.print("[green]Sent to Telegram[/green]")
+        else:
+            console.print("[red]Telegram send failed[/red] - see logs/jobctl.log for Telegram's reason")
+            raise typer.Exit(1)
+
+
+@app.command()
 def web(
     port: int = typer.Option(8000, "--port", "-p", help="Port to serve the dashboard on"),
     no_browser: bool = typer.Option(False, "--no-browser", help="Don't open the browser automatically"),

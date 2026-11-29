@@ -101,6 +101,9 @@ class JobEngine:
             
             # Store jobs in result for detailed email
             result.all_jobs = jobs
+
+            # Step 7: Send this run's best matches to Telegram (if configured)
+            self._send_telegram_matches(jobs)
             
         except Exception as e:
             logger.error(f"Pipeline failed: {e}", exc_info=True)
@@ -270,6 +273,23 @@ class JobEngine:
                 job.status = JobStatus.FAILED
                 result.errors += 1
     
+    def _send_telegram_matches(self, jobs: List[Job]) -> None:
+        """Send the top 3 new jobs from this run. Never raises."""
+        try:
+            from outreach.telegram import TelegramNotifier
+            from storage.job_repo import top_matches
+
+            notifier = TelegramNotifier()
+            if not notifier.is_configured():
+                return
+            best = top_matches(jobs, n=3)
+            if not best:
+                logger.info("Telegram: no new matches to send this run")
+                return
+            notifier.send(notifier.format_matches(best, title=f"Your top {len(best)} new jobs today"))
+        except Exception as e:
+            logger.error(f"Telegram step failed: {e}")
+
     def _store(self, jobs: List[Job]) -> None:
         """Store jobs in CSV and SQLite."""
         if not jobs:

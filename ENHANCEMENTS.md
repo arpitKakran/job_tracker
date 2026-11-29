@@ -14,9 +14,9 @@
 - **Updated**: `.env` file with correct URLs
 - **Created**: `data/projects.json` with your 9 real projects
 - **Profile Links**:
-  - GitHub: https://github.com/algsoch
-  - LinkedIn: https://www.linkedin.com/in/algsoch/
-  - Resume: Full path to Vicky_kumar.pdf
+  - GitHub: https://github.com/yourusername
+  - LinkedIn: https://linkedin.com/in/yourprofile
+  - Resume: Full path to your_resume.pdf
 
 ### 3. 🧠 Profile Analyzer
 - **New Module**: `enrichment/profile_analyzer.py`
@@ -50,13 +50,13 @@
 ```
 Hi,
 
-I'm Vicky Kumar, a Software Engineer with experience in AI/ML, Backend Engineering, and LLM applications.
+I'm Your Name, a Software Engineer with experience in AI/ML, Backend Engineering, and LLM applications.
 
 I came across the Backend Engineer position at Notion and wanted to reach out directly.
 
 Some relevant projects I've built:
-• TDS Tool-Based Assistant: Rule-based and LLM-assisted assistant capable of routing queries to 50+ backend tools... [https://github.com/algsoch/chatbot_assistant]
-• Milestone Tracker LMS: Full LMS platform with milestone workflows, dashboards, analytics... [https://github.com/algsoch/milestone-tracker]
+• TDS Tool-Based Assistant: Rule-based and LLM-assisted assistant capable of routing queries to 50+ backend tools... [https://github.com/yourusername/project]
+• Milestone Tracker LMS: Full LMS platform with milestone workflows, dashboards, analytics... [https://github.com/yourusername/project]
 
 My technical background includes:
 • Backend: Python, FastAPI, PostgreSQL, REST APIs
@@ -66,13 +66,13 @@ My technical background includes:
 I'm particularly interested in Notion's mission and would love to contribute to your team.
 
 You can view my work here:
-• GitHub: https://github.com/algsoch (15 repos, 42 stars)
-• LinkedIn: https://www.linkedin.com/in/algsoch/
+• GitHub: https://github.com/yourusername (15 repos, 42 stars)
+• LinkedIn: https://linkedin.com/in/yourprofile
 
 Would you be open to a conversation about this role?
 
 Best,
-Vicky Kumar
+Your Name
 ```
 
 ## How It Works
